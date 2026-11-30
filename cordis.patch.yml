@@ -1,0 +1,5 @@
+# dsh-whale-ears 的 loader patch：插入一行插件的 Host 半身。
+# 回滚：从 profile 的 package.json 里移除这个 bundle，再删掉本行。
+- insert:
+    - id: whale-ears
+      name: dsh-whale-ears

@@ -1,0 +1,33 @@
+{
+  "name": "dsh-whale-ears",
+  "version": "0.2.1",
+  "title": "鲸鱼耳朵",
+  "summary": "输入框旁边多一个麦克风按钮：点开说话，识别成文字直接送进当前会话。",
+  "capabilities": [
+    "输入框工具栏里加一个「耳朵」开关，不占模型工具位",
+    "16 kHz 单声道录音，静音 850 ms 自动断句，单段最长 15 秒",
+    "交给 DSH 本地 SenseVoice 识别成中文文字",
+    "转写加 〔语音〕 前缀，按队列送进当前会话",
+    "会话正在输出时自动停收，说完 2.5 秒后恢复，避免自己听自己"
+  ],
+  "limits": [
+    "只在 DSH Web / 桌面界面的输入框旁出现，命令行会话没有按钮",
+    "必须先启用 DSH 语音输入包 @deepseek-ai/dsh-experimental-voice-input-bundle 并下载 SenseVoice 模型",
+    "识别结果原样送进会话，不做名字纠正或标点重写",
+    "录音只在内存中，不落盘、不保留历史",
+    "装完需要重启 DSH"
+  ],
+  "coworkers": [
+    { "plugin": "dsh-whale-gaze", "why": "语音说「看下我这边」后，模型可直接调 eye_see 看当前摄像头或窗口，不用再打字" },
+    { "plugin": "dsh-whale-sight", "why": "语音交代「帮我看这段视频」后，模型接着用 watch_video 抽帧" },
+    { "plugin": "dsh-whale-eyes", "why": "语音说「我在弄什么」时，screen_sight 同时给出前台应用和窗口标题" }
+  ],
+  "engines": [
+    {
+      "name": "DSH 语音输入包（必须先启用，不是外部程序）",
+      "why": "它提供 remote.speech 服务和本地 SenseVoice 识别。在 DSH 插件管理页启用「语音输入」，打开详情点「下载并准备」（模型约 239 MB，从 Hugging Face / HF-Mirror 下载），装完重启 DSH。不需要 Python、whisper 或云端密钥。"
+    }
+  ],
+  "next": "重启 DSH，确认「语音输入」包已启用并点过「下载并准备」，然后点输入框旁的「耳朵 开」说一句话。",
+  "tools": []
+}
