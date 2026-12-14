@@ -129,7 +129,7 @@ window.__ModuleLoader__.load({
               const buffer = new Float32Array(analyser.fftSize)
               processor.onaudioprocess = (event) => {
                 if (!live.current.active) return
-                // 回声保险：会话正在输出（running）时，耳朵让开，整段丢掉。
+                // 回声保险：会话正在输出（running）时，潮声让开，整段丢掉。
                 if (live.current.running) {
                   if (s.capturing) { s.capturing = false; s.chunks = []; s.total = 0 }
                   setLevel(0)
@@ -171,7 +171,7 @@ window.__ModuleLoader__.load({
                     if (running === now.running) return
                     now.running = running
                     if (!running) now.cooldownUntil = Date.now() + 2500
-                    setNote(running ? '会话在输出，耳朵让开' : '')
+                    setNote(running ? '会话在输出，潮声让开' : '')
                   }).catch(() => undefined)
                 }, 1200)
               }
@@ -191,7 +191,7 @@ window.__ModuleLoader__.load({
 
           useEffect(() => () => { void release() }, [release])
 
-          const label = mode === 'off' ? '耳朵 关' : mode === 'thinking' ? '听懂中…' : '耳朵 开'
+          const label = mode === 'off' ? '潮声 关' : mode === 'thinking' ? '听懂中…' : '潮声 开'
           const dotColor = mode === 'off' ? 'var(--dsw-text-tertiary, #888)' : mode === 'thinking' ? '#c9a227' : '#2f9e5f'
 
           return h('div', {
@@ -199,7 +199,7 @@ window.__ModuleLoader__.load({
               color: 'var(--dsw-text-secondary, #666)', padding: '2px 4px', minHeight: '24px' },
           },
             h('button', {
-              type: 'button', onClick: () => { void toggle() }, title: '常驻耳朵：打开后，说话会被识别成文字并直接送进当前会话',
+              type: 'button', onClick: () => { void toggle() }, title: '常驻潮声：打开后，说话会被识别成文字并直接送进当前会话',
               style: { display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '3px 10px',
                 borderRadius: '999px', border: '1px solid var(--dsw-border, #d0d0d0)',
                 background: mode === 'off' ? 'transparent' : 'rgba(47,158,95,0.12)',

@@ -1,8 +1,8 @@
 {
   "name": "dsh-whale-ears",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
-  "description": "常驻耳朵：打开按钮，对着麦克风说话，识别成文字直接送进当前会话。Always-on ears: speak and the transcript is delivered into the session.",
+  "description": "潮声（原常驻耳朵）：打开按钮，对着麦克风说话，识别成文字直接送进当前会话。Always-on ears: speak and the transcript is delivered into the session.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -60,7 +60,9 @@
     "microphone",
     "voice-input",
     "always-on",
-    "audio"
+    "audio",
+    "潮声",
+    "chaosheng"
   ],
   "engines": {
     "node": ">=20",
