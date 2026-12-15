@@ -54,14 +54,20 @@ window.__ModuleLoader__.load({
           const [mode, setMode] = useState('off')
           const [level, setLevel] = useState(0)
           const [note, setNote] = useState('')
-          const live = useRef({ active: false, stream: null, audio: null, analyser: null, source: null, processor: null, capturing: false, startedAt: 0, lastVoice: 0, chunks: [], total: 0, busy: false, cooldownUntil: 0, running: false, poller: 0 })
+          const live = useRef({ active: false, starting: false, epoch: 0, controller: null, stream: null, audio: null, analyser: null, source: null, processor: null, capturing: false, startedAt: 0, lastVoice: 0, chunks: [], total: 0, busy: false, cooldownUntil: 0, running: false, poller: 0, sessionId: undefined })
+          live.current.sessionId = sessionId
 
           const release = useCallback(async () => {
             const s = live.current
+            s.epoch = (s.epoch || 0) + 1
             s.active = false
             s.capturing = false
+            s.starting = false
+            s.running = false
+            s.busy = false
             s.chunks = []
             s.total = 0
+            if (s.controller) { try { s.controller.abort() } catch { /* noop */ } s.controller = null }
             if (s.poller) { clearInterval(s.poller); s.poller = 0 }
             try { s.processor && s.processor.disconnect() } catch { /* noop */ }
             try { s.source && s.source.disconnect() } catch { /* noop */ }
@@ -76,25 +82,30 @@ window.__ModuleLoader__.load({
             const s = live.current
             if (s.busy) return
             s.busy = true
+            const controller = new AbortController()
+            s.controller = controller
             try {
               const wav = encodeWave(samples)
-              const controller = new AbortController()
               const result = await scope.remote.speech.transcribe({ audioBase64: toBase64(wav), language: 'zh' }, controller.signal)
               if (!result || result.ok === false) throw result && result.error ? result.error : new Error('transcribe failed')
               const raw = String((result.value && result.value.text) || '').trim()
               if (raw === '') return
+              // 识别期间用户可能已关掉潮声（或切走会话），关掉就不再投递。
+              if (!live.current.active) return
+              const sid = live.current.sessionId || sessionId
               // 〔语音〕是这个插件送进会话的标记，用来分清「说的」和「打的」。
               const text = '〔语音〕' + raw
               setNote(raw)
-              if (!sessionId) { setNote(text + '（没拿到会话 id，没送出去）'); return }
+              if (!sid) { setNote(text + '（没拿到会话 id，没送出去）'); return }
               const sent = await scope.remote.session.prompt({
                 requestId: (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()),
-                sessionId, mode: 'queue', content: [{ type: 'text', text }],
+                sessionId: sid, mode: 'queue', content: [{ type: 'text', text }],
               })
               if (sent && sent.ok === false) throw sent.error || new Error('prompt failed')
             } catch (error) {
-              setNote('出错：' + (error && error.message ? error.message : String(error)))
+              if (live.current.active) setNote('出错：' + (error && error.message ? error.message : String(error)))
             } finally {
+              if (s.controller === controller) s.controller = null
               s.busy = false
               s.cooldownUntil = Date.now() + 400
             }
@@ -116,11 +127,19 @@ window.__ModuleLoader__.load({
 
           const begin = useCallback(async () => {
             const s = live.current
+            if (s.active || s.starting) return
             if (!navigator.mediaDevices) { setNote('这个浏览器不给麦克风'); return }
+            const epoch = (s.epoch = (s.epoch || 0) + 1)
+            s.starting = true
+            let stream = null
+            const stopStream = (st) => { try { st && st.getTracks && st.getTracks().forEach((t) => t.stop()) } catch { /* noop */ } }
             try {
-              const stream = await navigator.mediaDevices.getUserMedia({
+              stream = await navigator.mediaDevices.getUserMedia({
                 audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 }, video: false,
               })
+              // 等授权期间用户关了潮声/切走页面：release 已递增 epoch，拿到流也要立刻关掉。
+              if (s.epoch !== epoch) { stopStream(stream); return }
+              s.stream = stream
               const audio = new AudioContext({ sampleRate: SAMPLE_RATE })
               const source = audio.createMediaStreamSource(stream)
               const analyser = audio.createAnalyser()
@@ -129,6 +148,12 @@ window.__ModuleLoader__.load({
               const buffer = new Float32Array(analyser.fftSize)
               processor.onaudioprocess = (event) => {
                 if (!live.current.active) return
+                // 转写进行中时暂停收音，避免这段语音被 finish 收走却在 deliver 入口被直接丢掉。
+                if (live.current.busy) {
+                  if (s.capturing) { s.capturing = false; s.chunks = []; s.total = 0 }
+                  setLevel(0)
+                  return
+                }
                 // 回声保险：会话正在输出（running）时，潮声让开，整段丢掉。
                 if (live.current.running) {
                   if (s.capturing) { s.capturing = false; s.chunks = []; s.total = 0 }
@@ -159,28 +184,36 @@ window.__ModuleLoader__.load({
               source.connect(analyser)
               source.connect(processor)
               processor.connect(audio.destination)
-              s.stream = stream; s.audio = audio; s.source = source; s.analyser = analyser; s.processor = processor
+              s.audio = audio; s.source = source; s.analyser = analyser; s.processor = processor
               s.active = true
+              s.running = false
+              s.cooldownUntil = 0
               // 每秒问一次会话忙不忙：会话输出时停收，说完再放 2.5 秒余量。
-              if (sessionId) {
-                s.poller = setInterval(() => {
-                  scope.remote.session.state({ sessionId }).then((result) => {
-                    const now = live.current
-                    if (!now.active) return
-                    const running = !!(result && result.ok && result.value && result.value.running)
-                    if (running === now.running) return
-                    now.running = running
-                    if (!running) now.cooldownUntil = Date.now() + 2500
-                    setNote(running ? '会话在输出，潮声让开' : '')
-                  }).catch(() => undefined)
-                }, 1200)
-              }
+              // 每次轮询读 live.current.sessionId，切换会话后不会再用旧 id。
+              s.poller = setInterval(() => {
+                const now = live.current
+                const sid = now.sessionId
+                if (!now.active || !sid) return
+                scope.remote.session.state({ sessionId: sid }).then((result) => {
+                  if (!now.active || now.sessionId !== sid) return
+                  const running = !!(result && result.ok && result.value && result.value.running)
+                  if (running === now.running) return
+                  now.running = running
+                  if (!running) now.cooldownUntil = Date.now() + 2500
+                  setNote(running ? '会话在输出，潮声让开' : '')
+                }).catch(() => undefined)
+              }, 1200)
               setMode('listening')
               setNote('')
             } catch (error) {
-              setNote('麦克风打不开：' + (error && error.message ? error.message : String(error)))
-              await release()
-              setMode('off')
+              stopStream(stream)
+              if (s.epoch === epoch) {
+                setNote('麦克风打不开：' + (error && error.message ? error.message : String(error)))
+                await release()
+                setMode('off')
+              }
+            } finally {
+              if (s.epoch === epoch) s.starting = false
             }
           }, [finish, release])
 

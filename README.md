@@ -19,7 +19,7 @@
 
 - 只在 DSH 的 Web / 桌面界面里生效；纯命令行会话没有输入框，也就没有按钮。
 - 需要浏览器授权麦克风；DSH 桌面端首次点击会弹系统权限框。
-- 识别不是浏览器本地做的，而是调用 DSH Host 的 `speech` 服务。所以必须先启用 DSH 官方的「语音输入」包并把模型准备好（见下一节）；只装本插件、没装语音输入包时，点击后会提示 `cannot get property "remote.speech"` 或转写失败。
+- 识别不是浏览器本地做的，而是调用 DSH Host 的 `speech` 服务。所以必须先启用 DSH 官方的「语音输入」包并把模型准备好（见下一节）；没装或没启用语音输入包时，插件等不到 `remote.speech` 服务，输入框旁不会出现潮声按钮。
 - 识别结果**原样**送进会话，不做名字纠正、不做标点重写；同音字错误由识别模型决定。
 - 录音只在内存里活着：切段、编码、发送，不写音频文件，不保留历史。
 - 会话忙碌时不收音（见回声保护），所以模型正在回答时说的话不会被记下。
@@ -56,7 +56,7 @@
 ### npm
 
 ```powershell
-dsh plugin --profile desktop add dsh-whale-ears@0.2.1
+dsh plugin --profile desktop add dsh-whale-ears@latest
 ```
 
 ## 卸载

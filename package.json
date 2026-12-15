@@ -1,11 +1,12 @@
 {
   "name": "dsh-whale-ears",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "type": "module",
-  "description": "潮声（原常驻耳朵）：打开按钮，对着麦克风说话，识别成文字直接送进当前会话。Always-on ears: speak and the transcript is delivered into the session.",
+  "description": "潮声：打开按钮，对着麦克风说话，识别成文字直接送进当前会话。Always-on ears: speak and the transcript is delivered into the session.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
+    "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -15,9 +16,11 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "README.md",
     "LICENSE"
   ],
   "dsh": {
+    "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
